@@ -1,129 +1,878 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-    <title>LFR Real-Time Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        body { font-family: sans-serif; background: #121212; color: white; text-align: center; }
-        .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; padding: 20px; }
-        .card { background: #1e1e1e; padding: 20px; border-radius: 10px; border: 1px solid #333; width: 300px; }
-        .chart-container { width: 80%; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 10px; }
-        input { width: 80px; padding: 5px; margin: 5px; background: #333; color: white; border: 1px solid #555; }
-        button { padding: 10px 20px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; }
-        button:hover { background: #0056b3; }
-        #status { color: #ff4444; margin-bottom: 20px; font-weight: bold; }
-        .connected { color: #00ff00 !important; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line follower · Motion dashboard</title>
+<style>
+:root{--ink:#15202a;--muted:#586875;--rule:#dfe5e8;--lime:#c0fa62;--green:#097765;--teal:#008a78;--orange:#dc6427;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f1f4f6;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:white;border:1px solid #d6dfe3;min-height:38px;border-radius:9px;padding:0 14px;font-weight:600;transition:background .15s}
+button:hover{background:#edf2f5}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #34bba5;outline-offset:2px}
+.primary{background:var(--ink);color:white;border-color:var(--ink)}
+.primary:hover{background:#30414c}
+.icon{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.square{padding:0;width:36px;min-height:34px}
+.wrap{width:min(1312px,93%);margin:auto}
+header{background:white;border-bottom:1px solid var(--rule)}
+.nav,.row,.group,h2,.status,.legend,.toolbar,.meta{display:flex;align-items:center}
+.nav,.row{justify-content:space-between;gap:12px}
+.nav{min-height:76px}
+.group{gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{height:40px;width:40px}
+h1,h2,p{margin:0}
+h1{font-size:21px;letter-spacing:-.7px;line-height:1.1}
+.subtitle{color:var(--muted);font-size:14px;border-left:1px solid var(--rule);padding-left:17px;margin-left:5px}
+.status{font-size:13px;gap:8px;font-weight:600;margin-right:6px}
+.status:before{content:"";border-radius:50%;width:8px;height:8px;background:var(--dot,#e69922);box-shadow:0 0 0 4px color-mix(in srgb,var(--dot,#e69922) 16%,transparent)}
+.status.live{--dot:#0aa67e}
+.status.warn{--dot:#d44b24}
+#notice{background:#fff7da;border:1px solid #f0d6a3;padding:12px 16px;border-radius:10px;margin-top:16px;font-size:14px}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(365px,1fr);gap:20px;padding:24px 0 14px}
+.panel{background:white;border:1px solid var(--rule);border-radius:18px;box-shadow:0 2px 3px #0c1d261f,0 4px 14px #0c1d2603;min-width:0;padding:22px 24px}
+h2{font-size:18px;letter-spacing:-.45px;gap:10px;font-weight:650}
+h2 .icon{color:var(--muted);width:20px;height:20px}
+.small{font-size:13px;color:var(--muted)}
+.mono,output{font-family:var(--mono);font-variant-numeric:tabular-nums}
+#motion{position:relative;overflow:hidden;background:#101a21;color:white;display:flex;flex-direction:column;border-color:#0b181e;padding:0}
+.stage{position:relative;flex:1;min-height:414px;isolation:isolate;background:radial-gradient(ellipse at 50% 55%,#263a4166,transparent 67%),linear-gradient(135deg,#15252d,#0d151c)}
+.stage:before{content:"";position:absolute;inset:0;background:radial-gradient(#b8d5dc30 .8px,transparent 1.2px) center/20px 20px;mask-image:linear-gradient(#0005,black 26%,black 84%,#0005);z-index:-1}
+.scene{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1}
+.overline{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.65px;font-weight:650;color:#bdccd3}
+.overline .icon{color:var(--lime);width:17px}
+.viewTitle{position:absolute;top:23px;left:26px}
+#action{font-size:clamp(24px,2.25vw,34px);line-height:1.1;letter-spacing:-1px;margin-top:10px;font-weight:600}
+#mode{color:var(--lime);font:600 12px var(--mono);display:inline-flex;gap:6px;align-items:center;margin-top:10px;text-transform:uppercase;letter-spacing:1px}
+#mode:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#mode[data-alert]{color:#ffb271}
+#expand{position:absolute;right:20px;top:20px}
+#motion button{color:#eff6f7;background:#ffffff0a;border-color:#ffffff30}
+#motion button:hover{background:#ffffff21}
+#motion:fullscreen{border-radius:0;height:100vh;width:100vw}
+.wheelTag{position:absolute;top:59%;text-align:center;transform:translate(-50%,-50%);font-size:11px;font-weight:600;letter-spacing:1.35px;color:#c0ced6}
+.wheelTag b{font:600 25px/1.3 var(--mono);display:block;letter-spacing:-1px}
+#tagL{left:19%}#tagR{left:81%}
+#tagL b{color:#5de8ca}#tagR b{color:#ffac74}
+.legend{position:absolute;bottom:16px;width:100%;gap:18px;justify-content:center;color:#c2cfd6;font-size:12px}
+.legend span,.key{display:inline-flex;gap:7px;align-items:center}
+.legend i{display:inline-block;width:19px;border-top:2px dashed #91a4b0}
+.legend span:first-child i{border-top:3px solid var(--lime)}
+.toolbar{background:#17242c;border-top:1px solid #ffffff17;min-height:62px;padding:10px 20px;gap:14px}
+.toolbar input{min-width:50px;width:100%;cursor:pointer;accent-color:var(--lime);height:6px}
+.toolbar output{font-size:13px;color:#deeaee;min-width:56px;text-align:center;white-space:nowrap}
+.toolbar button{flex:none}
+#motion #play{background:var(--lime);color:#111f24;border:none;border-radius:50%}
+#motion #play:hover{background:#d3ff91}
+#motion #play svg{width:16px}
+#jump{font-size:12px;min-height:31px;border-radius:7px;padding:0 10px}
+#jump svg{width:15px}
+.instruments{display:flex;flex-direction:column;gap:18px;min-width:0}
+#sensors{padding-bottom:17px}
+.badge{background:#edf2f4;color:#435462;border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap}
+#array{display:flex;justify-content:space-between;gap:6px;position:relative;margin:20px 0 14px}
+.cell{flex:1;text-align:center;color:#586875;font:12px var(--mono)}
+.cell i{height:37px;display:grid;place-items:center;background:#f0f3f5;border:1px solid #e1e7ea;border-radius:7px;margin-bottom:7px}
+.cell i:before{content:"";border:1px solid #b1bfc7;background:white;width:9px;height:9px;border-radius:100%}
+.cell.on{color:#13533b;font-weight:bold}
+.cell.on i{background:var(--lime);border-color:#a4de4d}
+.cell.on i:before{background:#17362b;border-color:#17362b;box-shadow:0 0 0 4px #183f271c}
+.meta{justify-content:space-between;border-top:1px solid #e6ebed;padding-top:14px;gap:6px}
+#value{font-weight:600;font-size:16px;letter-spacing:-.3px}
+#drive{flex:1;display:flex;flex-direction:column}
+#rails{margin:19px 0 16px;display:grid;gap:14px}
+.driveRow{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
+.driveRow output{font-size:16px;text-align:right;font-weight:600}
+.rail{position:relative;border-radius:4px;height:10px;background:#edf1f3}
+.rail:after{content:"";position:absolute;width:1px;left:50%;background:#85959f;top:-4px;bottom:-4px}
+.rail i{display:block;position:absolute;height:100%;background:var(--teal);border-radius:3px}
+#barR{background:var(--orange)}
+#scale{display:flex;justify-content:space-between;margin:-5px 54px 0 52px;color:var(--muted);font:11px var(--mono)}
+.reason{display:flex;align-items:flex-start;gap:10px;background:#f0f6f4;padding:13px 14px;border-radius:10px;line-height:1.5;color:#23463d;margin-top:auto;min-height:89px}
+.reason svg{margin-top:2px;flex:none;color:var(--green)}
+#why{font-size:14px}
+#graph{display:flex;flex-direction:column}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#edf1f4}
+.tabs button{min-height:28px;font-size:12px;border:none;padding:0 11px;border-radius:6px;background:transparent;color:var(--muted)}
+.tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #23384822;color:var(--ink)}
+#plot{position:relative;min-height:157px;flex:1;margin:14px 0 0}
+canvas{width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;touch-action:pan-y}
+#chartKey{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-top:6px}
+.key:before{content:"";border-top:3px solid var(--teal);width:15px}
+.key.orange:before{border-color:var(--orange)}
+#tune{display:flex;flex-direction:column;gap:16px}
+#reset{color:#536572;min-height:28px;padding:0;border:none;font-size:13px}
+#reset .icon{width:15px}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.fields label{min-width:0}
+label{display:block;font-size:13px;font-weight:600}
+input[type=number],input[type=text]{display:block;margin-top:6px;border:1px solid #cfd9de;border-radius:8px;padding:10px 9px;font:14px var(--mono);background:white;width:100%;min-width:0}
+input[type=number]{appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+#help{min-height:36px;font-size:13px;color:var(--muted)}
+#apply{width:100%;margin-top:auto;min-height:42px}
+footer{display:flex;gap:10px;justify-content:space-between;color:#637480;font-size:12px;padding:3px 1px 24px}
+dialog{color:inherit;border:1px solid var(--rule);padding:25px;width:min(420px,92%);border-radius:18px;box-shadow:0 22px 80px #04172347}
+dialog::backdrop{background:#0e1b2670}
+dialog p,dialog label{margin:16px 0}
+dialog ol{padding-left:19px;line-height:1.6}
+dialog li{padding:4px 0}
+dialog .primary{width:100%}
+@media(max-width:1050px){
+ main{grid-template-columns:minmax(0,1.4fr) minmax(332px,1fr);gap:15px}
+ .panel{padding:18px}.fields{gap:6px}.fields input{padding:10px 6px;font-size:13px}
+ .wheelTag{top:57%}#tagL{left:13%}#tagR{left:87%}
+ .scene{top:5%;height:93%}
+ .viewTitle{top:18px;left:19px}.subtitle{display:none}
+ .instruments{gap:14px}#why{font-size:13px}
+}
+@media(max-width:835px){
+ .wrap{width:min(670px,94%)}
+ main{grid-template-columns:minmax(0,1fr);padding-top:16px}
+ .nav{min-height:66px}.nav .group{gap:8px}
+ #motion{min-height:465px}.stage{min-height:395px}
+ #plot{min-height:178px}
+ .scene{top:0;height:100%}
+ .wheelTag{top:59%}#tagL{left:16%}#tagR{left:84%}
+ footer{flex-wrap:wrap}
+}
+@media(max-width:560px){
+ .wrap{width:94%}
+ h1{font-size:17px}.brand{gap:7px}.brand svg{width:34px;height:34px}
+ .nav{gap:5px;min-height:61px}
+ .status{font-size:11px;margin-right:4px;gap:6px}
+ .status:before{width:6px;height:6px}
+ #connect{padding:0 10px;font-size:12px;gap:5px;min-height:34px}
+ #connect .icon{width:16px}#connectExtra{display:none}
+ main{gap:12px;padding-top:12px}.panel{border-radius:14px;padding:16px}
+ .instruments{gap:12px}
+ .stage{min-height:clamp(320px,82vw,400px)}
+ #motion{min-height:0}
+ .scene{width:118%;left:-9%;top:6%;height:98%}
+ .viewTitle{top:15px;left:16px}
+ #action{font-size:22px;margin-top:4px}
+ .overline{font-size:9px;letter-spacing:1.4px;gap:5px}
+ .overline .icon{width:14px}
+ #mode{font-size:10px;margin-top:6px}
+ #expand{top:14px;right:14px}
+ .wheelTag{font-size:9px;letter-spacing:.7px;top:62%}.wheelTag b{font-size:18px}
+ #tagL{left:11%}#tagR{left:89%}
+ .legend{font-size:11px;bottom:12px}
+ .toolbar{min-height:52px;padding:9px 12px;gap:8px}
+ .toolbar output{font-size:11px;min-width:45px}
+ #jump{padding:0 7px;font-size:11px}
+ h2{font-size:16px;gap:7px}
+ #graph h2 .icon{display:none}
+ .tabs button{font-size:11px;padding:0 8px}
+ #graph .group{gap:6px}
+ .small{font-size:12px}#value{font-size:14px}
+ .fields input{font-size:14px}
+ #plot{min-height:153px}#chartKey{gap:10px}
+}
+@media(min-width:1200px){.reason{min-height:72px}}
+@media(max-width:370px){
+ .brand svg,#connect .icon{display:none}
+ .panel{padding:13px}.fields{grid-template-columns:1fr 1fr}
+ #array{gap:3px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-
-    <h1>LFR Wi-Fi Dashboard (AP Mode)</h1>
-    <button onclick="initWebSocket()">Connect to LFR (Wi-Fi)</button>
-    <p id="status">Status: Disconnected</p>
-
-    <div class="chart-container">
-        <canvas id="errorChart"></canvas>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5.5 11.6q6.5-6 13 0M9 15.2q3-2.7 6 0"/><circle cx="12" cy="19" r=".8"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+  <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M6 10v4m4-6v8m4-7v6m4-5v4"/></symbol>
+  <symbol id="gauge" viewBox="0 0 24 24"><path d="M4 19a10 10 0 1 1 16 0zM12 5v2m6 1-6 6M5 11h2m10 0h2"/><circle cx="12" cy="14" r="1"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 5h4m4 0h10M3 12h11m4 0h3M3 19h6m4 0h8"/><circle cx="9" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="19" r="2"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+  <symbol id="start" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z"/></symbol>
+ </defs>
+</svg>
+<header>
+  <div class="wrap nav">
+    <div class="brand">
+      <svg viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#15232b"/><path d="M10 31V19a7 7 0 0 1 7-7h11M17 31V21a3 3 0 0 1 3-3h11" stroke="#c0fa62" stroke-width="3.6" stroke-linecap="round" fill="none"/><circle cx="28" cy="27" r="4" fill="#c0fa62"/></svg>
+      <h1>Line follower</h1><span class="subtitle">Motion dashboard</span>
     </div>
-
-    <div class="container">
-        <div class="card">
-            <h3>PID Tuning</h3>
-            Kp: <input type="number" id="kp" value="35.96" step="0.01"><br>
-            Ki: <input type="number" id="ki" value="0.21" step="0.01"><br>
-            Kd: <input type="number" id="kd" value="9.07" step="0.01"><br>
-            Speed: <input type="number" id="speed" value="105"><br><br>
-            <button onclick="sendTuning()">Update Arduino</button>
-        </div>
-
-        <div class="card">
-            <h3>Live Stats</h3>
-            <p>Error: <span id="val_error">0</span></p>
-            <p>L-Motor: <span id="val_left">0</span></p>
-            <p>R-Motor: <span id="val_right">0</span></p>
-        </div>
+    <div class="group">
+      <span id="status" role="status" class="status">Demo mode</span>
+      <button id="connect" class="primary"><svg class="icon"><use href="#wifi"/></svg><span id="connectText">Connect<span id="connectExtra"> robot</span></span></button>
     </div>
-
+  </div>
+</header>
+<div class="wrap">
+<div id="notice" role="status" hidden></div>
+<main>
+ <section class="panel" id="motion" aria-label="Commanded robot motion">
+  <div class="stage">
+    <div class="viewTitle">
+      <div class="overline"><svg class="icon"><use href="#target"/></svg>Motion view</div>
+      <h2 id="action">Waiting for data</h2><span id="mode">Standby</span>
+    </div>
+    <button id="expand" class="square" aria-label="Toggle full screen" title="Toggle full screen"><svg class="icon"><use href="#full"/></svg></button>
+    <svg class="scene" viewBox="0 0 700 414" role="img" aria-label="Top view of the robot with a steering arrow, active sensors and animated wheel treads">
+      <defs>
+        <linearGradient id="steel" x1="0" x2=".4" y1="0" y2="1"><stop stop-color="#fbffff"/><stop offset=".48" stop-color="#93aab6"/><stop offset=".6" stop-color="#e6f0f1"/><stop offset="1" stop-color="#627581"/></linearGradient>
+        <linearGradient id="pcb" x2=".7" y2="1"><stop stop-color="#375461"/><stop offset=".6" stop-color="#20323e"/><stop offset="1" stop-color="#14252d"/></linearGradient>
+        <linearGradient id="rubber"><stop stop-color="#050a0d"/><stop offset=".25" stop-color="#34434d"/><stop offset=".8" stop-color="#1b2831"/><stop offset="1" stop-color="#060b10"/></linearGradient>
+        <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".9"/><stop offset=".27" stop-color="white" stop-opacity=".07"/><stop offset=".58" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".88"/></linearGradient>
+        <pattern id="tread" width="36" height="11" patternUnits="userSpaceOnUse"><path d="M0 3l17 4 19-4" stroke="#03090d" stroke-width="4" fill="none"/><path d="M0 6l17 4 19-4" stroke="#60727c" fill="none"/></pattern>
+        <clipPath id="wheelClip"><rect x="0" y="0" width="36" height="98" rx="9"/></clipPath>
+        <filter id="glow" x="-90%" y="-90%" width="280%" height="280%"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="shadow" x="-40%" y="-30%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="6"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <g id="bolt"><circle r="5" fill="#111c24"/><circle r="3.4" fill="url(#steel)"/><path d="M-1-1l2 2m0-2-2 2" stroke="#384b56" stroke-width="1.3"/></g>
+        <g id="chip"><rect x="-16" y="-16" width="32" height="32" fill="#081117" stroke="#68808b" rx="3"/><path d="M-12-18H12m-24 36H12M-18-12v24m36-24v24" stroke-dasharray="2 2" stroke-width="4" stroke="url(#steel)"/><circle cx="-10" cy="-10" r="1.8" fill="#5d6d72"/></g>
+        <g id="tyre"><rect width="36" height="98" rx="9" fill="url(#rubber)" stroke="#50616c" stroke-width="1.5"/></g>
+        <g id="pins"><path d="M0 0h50" stroke-width="5" stroke="#d7ac62" stroke-dasharray="3 3"/></g>
+      </defs>
+      <g fill="none">
+        <circle cx="350" cy="245" r="137" stroke="#99bcc928" stroke-dasharray="2 6"/>
+        <path d="M350 12V393" stroke="#9cb0bb" stroke-width="1.8" stroke-dasharray="6 7" opacity=".7"/>
+        <path d="M172 245H236m228 0h64" stroke="#77919f" stroke-width="1.3"/>
+        <circle cx="172" cy="245" r="3" fill="#5de8ca"/><circle cx="528" cy="245" r="3" fill="#ffac74"/>
+        <g id="projection" stroke="#c0fa62" stroke-linecap="round">
+          <path id="bloom" stroke-width="15" opacity=".22" filter="url(#glow)"/>
+          <path id="arc" stroke-width="5"/>
+          <path id="flow" stroke-width="5" stroke="#fff" stroke-dasharray="3 34" opacity=".8"/>
+          <path id="tip" d="M-11 11 0 -7 11 11 0 7Z" fill="#c0fa62" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+      </g>
+      <g filter="url(#shadow)">
+        <rect x="246" y="227" width="208" height="36" rx="5" fill="url(#steel)"/>
+        <rect x="274" y="160" width="152" height="134" rx="17" fill="#0a151b" stroke="#0c151d" stroke-width="4"/>
+        <path d="M302 152h96l20 30v103l-19 31h-98l-19-31V182Z" fill="url(#steel)" stroke="#182831" stroke-width="3"/>
+        <path d="M290 191l17-25h86l17 25v88l-15 26h-90l-15-26Z" fill="url(#pcb)" stroke="#405666" stroke-width="2"/>
+        <g stroke="#7ca5ac" stroke-width="1.25" opacity=".6" fill="none">
+          <path d="M300 193h21l12 14v17M300 198h18l10 11v25h10M300 205h14l7 7v39l13 13h32l13-13v-39l7-7h14M400 193h-21l-12 14v17M400 198h-18l-10 11v25h-10M314 284v-17l-13-12v-26m85 55v-17l13-12v-26"/>
+          <path d="M305 234v18l15 13v17m75-48v18l-15 13v17"/>
+        </g>
+        <use href="#pins" x="326" y="184"/><use href="#pins" x="326" y="292"/>
+        <use href="#chip" x="350" y="235"/>
+        <path d="M340 208l10-13 10 13-10-5Z" fill="#c0fa62"/>
+        <text x="350" y="281" font-size="12" letter-spacing="2" font-family="monospace" fill="#d6e4e8" text-anchor="middle" font-weight="700">LFR·01</text>
+        <use href="#bolt" x="303" y="182"/><use href="#bolt" x="397" y="182"/><use href="#bolt" x="307" y="289"/><use href="#bolt" x="393" y="289"/>
+        <rect x="311" y="145" width="78" height="27" rx="4" fill="#586e7a" stroke="#10202b" stroke-width="3"/>
+        <path d="M319 151v21m9-21v21m9-21v21m9-21v21m9-21v21m9-21v21m9-21v21m9-21v21" stroke="#192832" stroke-width="4"/>
+        <rect x="251" y="128" width="198" height="33" rx="8" fill="#0a151d" stroke="#76919e" stroke-width="2"/>
+        <g id="strip"></g>
+        <g transform="translate(236 196)"><use href="#tyre"/><g clip-path="url(#wheelClip)"><rect id="treadL" y="-12" width="36" height="122" fill="url(#tread)"/><rect width="36" height="98" fill="url(#shade)"/></g></g>
+        <g transform="translate(428 196)"><use href="#tyre"/><g clip-path="url(#wheelClip)"><rect id="treadR" y="-12" width="36" height="122" fill="url(#tread)"/><rect width="36" height="98" fill="url(#shade)"/></g></g>
+      </g>
+      <path id="arrowL" d="M219 282V208m-6 7 6-8 6 8" fill="none" stroke="#5de8ca" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="arrowR" d="M481 282V208m-6 7 6-8 6 8" fill="none" stroke="#ffac74" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="wheelTag" id="tagL">LEFT<b id="left">—</b></div>
+    <div class="wheelTag" id="tagR">RIGHT<b id="right">—</b></div>
+    <div class="legend"><span><i></i>Commanded turn</span><span><i></i>Straight ahead</span></div>
+  </div>
+  <div class="toolbar">
+   <button id="play" class="square" aria-label="Pause view"><svg class="icon"><use id="playIcon" href="#pause"/></svg></button>
+   <input type="range" id="seek" min="0" max="1" value="0" aria-label="Inspect a sample">
+   <output id="time"></output>
+   <button id="jump"><svg class="icon"><use href="#undo"/></svg><span id="jumpLabel">Replay</span></button>
+  </div>
+ </section>
+ <div class="instruments">
+  <section class="panel" id="sensors">
+    <div class="row"><h2><svg class="icon"><use href="#scan"/></svg>Sensor array</h2><span class="mono badge" title="Active line sensors are shown as 1" id="bits">—</span></div>
+    <div id="array" aria-label="Sensors from left to right"></div>
+    <div class="meta"><span class="small" id="hits">Waiting for sensors</span><span class="small">Line error &nbsp; <output id="value">—</output></span></div>
+  </section>
+  <section class="panel" id="drive">
+    <div class="row"><h2><svg class="icon"><use href="#gauge"/></svg>Motor output</h2><span class="small" id="base">Signed PWM</span></div>
+    <div id="rails">
+      <div class="driveRow"><span>Left</span><div class="rail"><i id="barL"></i></div><output id="pwmL">—</output></div>
+      <div class="driveRow"><span>Right</span><div class="rail"><i id="barR"></i></div><output id="pwmR">—</output></div>
+      <div id="scale"><span>−255</span><span>0</span><span>+255</span></div>
+    </div>
+    <div class="reason"><svg class="icon"><use href="#info"/></svg><p id="why"></p></div>
+  </section>
+ </div>
+ <section class="panel" id="graph">
+   <div class="row">
+     <h2><svg class="icon"><use href="#pulse"/></svg>History</h2>
+     <div class="group">
+       <div class="tabs" role="group" aria-label="Chart signal"><button id="errorTab" aria-pressed="true">Line error</button><button id="motorTab" aria-pressed="false">Motors</button></div>
+       <button id="csv" class="square" aria-label="Download CSV" title="Download CSV"><svg class="icon"><use href="#down"/></svg></button>
+     </div>
+   </div>
+   <div id="plot"><canvas id="historyChart" aria-label="Line error over time. Select a point to inspect a sample."></canvas></div>
+   <div id="chartKey"></div>
+ </section>
+ <form class="panel" id="tune">
+    <div class="row"><h2><svg class="icon"><use href="#sliders"/></svg>PID tuning</h2><button type="button" id="reset"><svg class="icon"><use href="#undo"/></svg>Reset</button></div>
+    <div class="fields">
+     <label title="Proportional response to the current line error">Kp<input id="kp" type="number" min="0" max="100" step="0.001" required></label>
+     <label title="Integral response to persistent error">Ki<input id="ki" type="number" min="0" max="100" step="0.001" required></label>
+     <label title="Derivative response to changes in error">Kd<input id="kd" type="number" min="0" max="100" step="0.001" required></label>
+     <label title="Base motor PWM from 0 to 255">Base PWM<input id="speed" type="number" min="0" max="255" step="1" required></label>
+    </div>
+    <p id="help" role="status"></p>
+    <button class="primary" type="submit" id="apply">Apply to demo</button>
+ </form>
+</main>
+<footer><span id="foot">Simulated sensor input · 20 samples/s</span><span>Arrows show motor commands. Wheel speed and position are unmeasured.</span></footer>
+</div>
+<dialog id="setup">
+ <form id="link">
+  <div class="row"><h2>Connect to robot</h2><button type="button" class="square" id="close" aria-label="Close">✕</button></div>
+  <ol><li>Open this file locally and join <strong>LFR_Master_AP</strong> on your device.</li><li>Keep the Wi-Fi connection if your device reports no internet.</li><li>Check the bridge address below. The demo will stop when you connect.</li></ol>
+  <label>Bridge IP or hostname<input type="text" id="host" value="192.168.4.1" pattern="[A-Za-z0-9.\-]+" required maxlength="100" autocomplete="off"></label>
+  <p class="small">Pausing or disconnecting the dashboard only changes the view. The robot keeps running.</p>
+  <button class="primary" type="submit">Connect over Wi-Fi</button>
+ </form>
+</dialog>
 <script>
-let gateway = `ws://192.168.4.1/ws`;
-let websocket;
+'use strict';
+const $ = id => document.getElementById(id);
+const defaults = [35.96, .21, 9.074, 80];
+const inputs = ['kp','ki','kd','speed'].map($);
+const modes = ['WAIT','TRACK','CROSS','GAP','SEARCH','LOST','FINISH','IDLE'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const maxFrames = 600;
+let demo = true, paused = false, motors = false, stale = false;
+let samples = [], held = null, cursor = 0, sample = null;
+let demoSettings = defaults.slice(), demoStart = 0, clockStart = 0;
+let socket = null, reconnect = 0, lastReceived = 0, address = '';
+let config = null, pending = null, dirty = false, sentAt = 0;
+let chartDirty = true, lastDraw = -Infinity, lastPaint = 0;
+const series = () => held || samples;
+const signed = n => n > 0 ? '+' + n : String(n).replace('-', '−');
+const clamp = (v, max) => Math.max(-max, Math.min(max, v));
+const motorPwm = v => Math.sign(v)*Math.round(Math.min(255,Math.abs(v)));
 
-const ctx = document.getElementById('errorChart').getContext('2d');
-const chart = new Chart(ctx, {
-    type: 'line',
-    data: {
-        labels: [],
-        datasets: [{
-            label: 'LFR Error (Y-Direction)',
-            data: [],
-            borderColor: '#00ff00',
-            borderWidth: 2,
-            fill: false,
-            tension: 0.2
-        }]
-    },
-    options: { 
-        animation: false,
-        scales: { y: { min: -10, max: 10, grid: { color: '#333' } } } 
+function parseLine(line) {
+  if (typeof line !== 'string' || line.length > 80) return null;
+  const parts = line.trim().split(',');
+  const whole = s => /^-?\d{1,3}$/.test(s);
+  const decimal = s => /^-?\d{1,3}(?:\.\d{1,3})?$/.test(s);
+  if (parts[0] === 'CFG') {
+    if (parts.length !== 5 || !parts.slice(1,4).every(decimal) || !whole(parts[4])) return null;
+    const values = parts.slice(1).map(Number);
+    return values.every((v,i) => v >= 0 && v <= (i === 3 ? 255 : 100)) ? {config:values} : null;
+  }
+  if (![5,7].includes(parts.length) || !decimal(parts[0]) || !parts.slice(1,5).every(whole)) return null;
+  const [error,mask,left,right,base] = parts.slice(0,5).map(Number);
+  if (parts.length === 7 && !['5','8'].includes(parts[5])) return null;
+  const width = parts.length === 5 ? 8 : Number(parts[5]);
+  if (mask < 0 || mask >= (1 << width) ||
+      Math.abs(error) > 10 || base < 0 || base > 255 ||
+      Math.abs(left) > 255 || Math.abs(right) > 255) return null;
+  const mode = parts.length === 5 ? 'LEGACY' : parts[6];
+  if (parts.length === 7 && !modes.includes(mode)) return null;
+  return {error,mask,left,right,base,width,mode};
+}
+
+// Replay fixed IR events through the 5 ms control law. The track is scripted,
+// so gains affect wheel commands without claiming to simulate tyre dynamics.
+const events = [
+  // duration (ms), mask, position error, optional non-tracking mode
+  [1150,24,0],[1450,8,1],[500,4,2],[650,8,1],[1050,24,0],
+  [1000,16,-1],[550,32,-2],[450,48,-5],[450,32,-2],[850,24,0],
+  [550,255,0,'CROSS'],[800,24,0],[700,8,1],[120,0,0,'GAP'],
+  [480,0,0,'SEARCH'],[650,8,1],[1250,24,0],[750,16,-1],
+  [450,224,-9],[650,16,-1],[1100,24,0],[1000,255,0,'CROSS'],[750,255,0,'FINISH']
+];
+function simulate([kp,ki,kd,base]) {
+  const result = [];
+  let t = 0, previous = null, integral = 0, derivative = 0;
+  for (const [duration,mask,e,state] of events) {
+    for (let i=0; i<duration; i+=5, t+=5) {
+      const mode = !base ? 'IDLE' : (state || 'TRACK');
+      let left = 0, right = 0;
+      if (mode === 'TRACK') {
+        const delta = previous === null ? 0 : e - previous;
+        derivative += .35 * (delta - derivative);
+        const pd = kp*e + kd*derivative;
+        const next = clamp(integral + ki*e, 40);
+        const saturating = e>0 && pd+next>255-base || e<0 && pd+next<base-255;
+        if (!e) integral *= .95;
+        else if (!saturating || integral*e<0) integral = next;
+        previous = e;
+        left = motorPwm(base + (pd+integral));
+        right = motorPwm(base - (pd+integral));
+      } else {
+        previous = null;
+        integral = derivative = 0;
+        if (mode === 'CROSS') left = right = base;
+        if (mode === 'GAP') left = right = Math.min(base,80);
+        if (mode === 'SEARCH') { left = Math.min(base,80); right = -left; }
+      }
+      if (t%50 === 0) result.push({t,mask,error:base?e:0,left,right,base,width:8,mode});
     }
-});
-
-function initWebSocket() {
-    console.log('Trying to open a WebSocket connection...');
-    websocket = new WebSocket(gateway);
-    websocket.onopen = onOpen;
-    websocket.onclose = onClose;
-    websocket.onmessage = onMessage;
+  }
+  return result;
 }
 
-function onOpen(event) {
-    document.getElementById('status').innerText = "Status: Connected to LFR";
-    document.getElementById('status').classList.add('connected');
+const modeNames = {WAIT:'Waiting',TRACK:'Tracking',CROSS:'All sensors',GAP:'Gap',SEARCH:'Searching',
+  LOST:'Line lost',FINISH:'Finish',IDLE:'Idle',LEGACY:'Legacy data'};
+function describe(f) {
+  const {left:l,right:r,error:e,mask,width,mode} = f;
+  const side = l > r ? 'right' : 'left';
+  const stopped = !l && !r;
+  const pivot = l*r < 0 || (!stopped && (!l || !r));
+  const action = stopped ? 'Stopped' : l === r ? (l>0?'Straight ahead':'Reversing') :
+    (pivot?'Pivoting ':'Turning ') + side;
+  let why;
+  if (mode === 'WAIT') why = 'No line detected yet. Both wheels stay off until a sensor finds the line.';
+  else if (mode === 'IDLE') why = 'Base PWM is zero. Both motor outputs are disabled.';
+  else if (mode === 'LOST') why = 'The line was lost. Both wheels stay off until the controller is reset.';
+  else if (mode === 'FINISH') why = 'All sensors stayed active for one second. The finish stop is latched until reset.';
+  else if (mode === 'CROSS') why = stopped ? 'All sensors are active at startup. The robot waits for a clear line.' :
+    'All sensors are active. The wheels run evenly across the marker. One full second triggers a stop.';
+  else if (mode === 'GAP') why = 'No sensor sees the line. Equal wheel commands carry the robot across a short gap.';
+  else if (mode === 'SEARCH') why = 'The gap lasted over 120 ms. The robot pivots ' + side + ' toward the last known line position.';
+  else {
+    const detection = !mask ? 'No sensor sees the line.' : mask === (1<<width)-1 ? 'All sensors are active.' :
+      !e ? (l===r ? 'The line error is zero.' : 'The error is zero, but a PID correction remains.') : 'The line is ' + (e<0?'left':'right') + ' of center.';
+    const drive = stopped ? 'Both wheels are stopped.' :
+      l===r ? 'Equal wheel commands drive the robot ' + (l>0?'straight ahead.':'backward.') :
+      l*r<0 ? 'The ' + (l<0?'left':'right') + ' wheel reverses to pivot ' + side + '.' :
+      pivot ? 'One wheel stays still to pivot ' + side + '.' :
+      (l>r?'More drive on the left':'More drive on the right') + ' steers the robot ' + side + '.';
+    why = detection + ' ' + drive;
+  }
+  return {action,why};
 }
 
-function onClose(event) {
-    document.getElementById('status').innerText = "Status: Disconnected";
-    document.getElementById('status').classList.remove('connected');
-    setTimeout(initWebSocket, 2000); // Auto-reconnect
+function showSensors(f) {
+  const n = f ? f.width : 8;
+  const labels = n===8 ? ['L1','L2','L3','L4','R4','R3','R2','R1'] : ['L1','L2','C','R1','R2'];
+  if ($('array').children.length !== n) {
+    $('array').innerHTML = labels.map(s=>'<div class="cell"><i></i>'+s+'</div>').join('');
+    $('strip').innerHTML = labels.map((_,i)=>{
+      const x = 350 + (i-(n-1)/2)*(n===8?23:35);
+      return '<g transform="translate('+x+' 144)"><rect x="-8" y="-10" width="16" height="21" rx="4" fill="#253843" stroke="#415761"/><circle r="8" fill="#c0fa62" filter="url(#glow)"/><circle r="5"/></g>';
+    }).join('');
+  }
+  const bits = f ? f.mask.toString(2).padStart(n,'0') : '—';
+  $('bits').textContent = bits;
+  labels.forEach((label,i)=>{
+    const on = bits[i] === '1';
+    const led = $('strip').children[i];
+    led.children[1].setAttribute('opacity',on ? .9 : 0);
+    led.children[2].setAttribute('fill',on?'#c0fa62':'#0b161e');
+    const cell = $('array').children[i];
+    cell.classList.toggle('on',on);
+    cell.setAttribute('aria-label',label+(f?(on?' active':' inactive'):' unknown'));
+  });
+  $('hits').textContent = f ? bits.split('1').length-1+' of '+n+' active' : 'No data';
+  $('value').textContent = f && (f.mode==='TRACK' || f.mode==='LEGACY') ? signed(f.error.toFixed(2)) : '—';
 }
 
-function onMessage(event) {
-    processData(event.data);
-}
-
-function processData(data) {
-    const parts = data.trim().split(',');
-    if (parts.length >= 4) {
-        const errorVal = parseFloat(parts[0]);
-        const leftSpd = parts[2];
-        const rightSpd = parts[3];
-
-        if (!isNaN(errorVal)) {
-            document.getElementById('val_error').innerText = errorVal;
-            document.getElementById('val_left').innerText = leftSpd;
-            document.getElementById('val_right').innerText = rightSpd;
-
-            chart.data.labels.push("");
-            chart.data.datasets[0].data.push(errorVal);
-
-            if (chart.data.labels.length > 60) {
-                chart.data.labels.shift();
-                chart.data.datasets[0].data.shift();
-            }
-            chart.update('none'); 
-        }
+// The arrow is a relative steering diagram. PWM does not measure distance.
+function showVector(l,r) {
+  const moving = l || r;
+  $('projection').setAttribute('visibility', moving ? 'visible' : 'hidden');
+  if (moving) {
+    const turn = clamp((l-r)/Math.max(100,Math.abs(l)+Math.abs(r)),1);
+    const pivot = l*r<=0 && l!==r;
+    const reverse = l+r<0 && !pivot;
+    const dx = turn*(pivot?185:160);
+    const y = reverse?360:pivot?134:40+Math.abs(turn)*22;
+    const x = 350+dx;
+    let shape = 'M350 245 Q350 '+(reverse?345:114)+' '+x+' '+y;
+    let angle = Math.atan2(dx,(reverse?345:114)-y) * 180/Math.PI;
+    if (pivot) {
+      shape = 'M350 245 C350 96 '+x+' 61 '+x+' '+y;
+      angle = 180;
     }
+    for (const id of ['bloom','arc','flow']) $(id).setAttribute('d',shape);
+    $('tip').setAttribute('transform','translate('+x+' '+y+') rotate('+angle+')');
+  }
+  for (const [side,v,x] of [['L',l,219],['R',r,481]]) {
+    const a=$('arrow'+side), h=10+Math.abs(v)*.135;
+    a.setAttribute('visibility',v?'visible':'hidden');
+    a.setAttribute('d','M'+x+' '+(245+h)+' V'+(245-h)+' m-6 7 6-8 6 8');
+    a.setAttribute('transform','rotate('+(v<0?180:0)+' '+x+' 245)');
+    const bar=$('bar'+side);
+    bar.style.width=Math.abs(v)/5.1+'%';
+    bar.style.left=50+Math.min(0,v)/5.1+'%';
+  }
 }
 
-function sendTuning() {
-    const kp = document.getElementById('kp').value;
-    const ki = document.getElementById('ki').value;
-    const kd = document.getElementById('kd').value;
-    const speed = document.getElementById('speed').value;
-
-    const command = `P${kp},I${ki},D${kd},S${speed}\n`;
-    websocket.send(command);
-    console.log("Sent Tuning: " + command);
+function render() {
+  const list=series();
+  const f = (!paused && stale) ? null : list[cursor] || null;
+  sample=f;
+  chartDirty=true;
+  const description=f?describe(f):null;
+  $('action').textContent=f?description.action:(stale?'Signal lost':'Waiting for data');
+  $('mode').textContent=f?modeNames[f.mode]:'No sample';
+  $('mode').toggleAttribute('data-alert',!f || ['LOST','SEARCH','GAP'].includes(f.mode));
+  $('why').textContent=f?description.why:'Motion is unknown. Check the Wi-Fi bridge and the serial connection to the robot.';
+  showSensors(f);
+  showVector(f?f.left:0,f?f.right:0);
+  $('left').textContent=$('pwmL').textContent=f?signed(f.left):'—';
+  $('right').textContent=$('pwmR').textContent=f?signed(f.right):'—';
+  $('base').textContent=f?'Base '+f.base+' PWM':'Signed PWM';
+  $('seek').max=Math.max(1,list.length-1);
+  $('seek').value=cursor;
+  $('time').textContent=f?(f.t/1000).toFixed(2)+' s':'—';
+  $('seek').setAttribute('aria-valuetext',$('time').textContent);
+  $('playIcon').setAttribute('href',paused?'#start':'#pause');
+  $('play').title=paused?(demo?'Resume demo':'Return to live view'):'Pause view only';
+  $('play').setAttribute('aria-label',$('play').title);
+  $('jumpLabel').textContent=demo?'Replay':'Latest';
+  $('csv').disabled=$('play').disabled=!list.length;
+  $('seek').disabled=list.length<2;
+  $('jump').disabled=!demo&&!list.length;
+  $('apply').disabled=!demo && (!connected() || stale || !lastReceived || !!pending || paused ||
+    !f || ['FINISH','LOST'].includes(f.mode) || (!config && f.mode!=='LEGACY'));
 }
+
+function pauseView(index) {
+  if (!series().length) return;
+  if (!paused && !demo) held=samples.slice();
+  paused=true;
+  cursor=Math.min(index,series().length-1);
+  render();
+  updateStatus();
+}
+function resume(rewind=false) {
+  held=null;
+  paused=false;
+  if (demo) {
+    if (rewind) cursor=0;
+    demoStart=performance.now()-cursor*50;
+  } else cursor=Math.max(0,samples.length-1);
+  render();
+  updateStatus();
+}
+$('seek').oninput=()=>pauseView(Number($('seek').value));
+$('play').onclick=()=>paused?resume():pauseView(cursor);
+$('jump').onclick=()=>resume(true);
+if (!document.fullscreenEnabled) $('expand').hidden=true;
+$('expand').onclick=async()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('motion').requestFullscreen();
+  } catch { $('expand').hidden=true; }
+};
+
+const canvas=$('historyChart');
+const ctx=canvas.getContext('2d');
+const leftMargin=36, rightMargin=13;
+function drawChart() {
+  chartDirty=false;
+  const ratio=Math.min(2,window.devicePixelRatio||1);
+  const w=canvas.clientWidth, h=canvas.clientHeight;
+  if (w<90 || h<60) return;
+  if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
+    canvas.width=Math.round(w*ratio);
+    canvas.height=Math.round(h*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  const x0=leftMargin, x1=w-rightMargin, y0=11, y1=h-25;
+  const list=series();
+  const lo=list.length?list[0].t:0, hi=list.length>1?list[list.length-1].t:lo+1000;
+  const magnitude=motors?255:10;
+  const x=f=>x0+(f.t-lo)/Math.max(1,hi-lo)*(x1-x0);
+  const y=v=>(y1+y0)/2-v/magnitude*(y1-y0)/2;
+  function line(a,b,c,d,colour,width=1) {
+    ctx.strokeStyle=colour;
+    ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
+  }
+  ctx.fillStyle='#687885';
+  ctx.font='11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
+  ctx.textBaseline='middle';
+  ctx.textAlign='right';
+  for (const tick of (motors?[255,128,0,-128,-255]:[10,5,0,-5,-10])) {
+    ctx.fillText(signed(tick),x0-8,y(tick));
+    line(x0,y(tick),x1,y(tick),tick?'#e6ecef':'#bbc8ce');
+  }
+  const ticks=w<420?3:6;
+  for (let i=0;i<=ticks;i++) {
+    const seconds=(lo+(hi-lo)*i/ticks)/1000;
+    ctx.textAlign=!i?'left':i===ticks?'right':'center';
+    ctx.fillText(seconds.toFixed(1)+'s',x0+(x1-x0)*i/ticks,y1+17);
+  }
+  if (!list.length) return;
+  const signals=motors?[['left','#008a78'],['right','#dc6427']]:[['error','#008a78']];
+  for (const [field,color] of signals) {
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2.25;
+    ctx.lineJoin='round';
+    ctx.beginPath();
+    let prev=null;
+    for (const f of list) {
+      if (field==='error' && f.mode!=='TRACK' && f.mode!=='LEGACY') {prev=null;continue;}
+      if (prev && f.t-prev.t<300) ctx.lineTo(x(f),y(f[field]));
+      else ctx.moveTo(x(f),y(f[field]));
+      prev=f;
+    }
+    ctx.stroke();
+  }
+  if (!sample) return;
+  const nowX=x(sample);
+  line(nowX,y0,nowX,y1,'#243944',1.3);
+  for (const [field,color] of signals) {
+    if (field==='error' && sample.mode!=='TRACK' && sample.mode!=='LEGACY') continue;
+    ctx.beginPath();
+    ctx.arc(nowX,y(sample[field]),4.8,0,Math.PI*2);
+    ctx.fillStyle=color;ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
+  }
+}
+function setChart(showMotors) {
+  motors=showMotors;
+  $('motorTab').setAttribute('aria-pressed',String(motors));
+  $('errorTab').setAttribute('aria-pressed',String(!motors));
+  $('chartKey').innerHTML=motors?
+    '<span class="key">Left PWM</span><span class="key orange">Right PWM</span><span>Negative = reverse</span>':
+    '<span class="key">Line error</span><span>− Left &nbsp; / &nbsp; + Right</span><span>Gaps = no position</span>';
+  canvas.setAttribute('aria-label',(motors?'Motor commands':'Line error')+' by time. Use the timeline to inspect a sample.');
+  chartDirty=true;
+}
+$('motorTab').onclick=()=>setChart(true);
+$('errorTab').onclick=()=>setChart(false);
+canvas.onclick=event=>{
+  const data=series();
+  if (data.length<2) return;
+  const ratio=(event.clientX-canvas.getBoundingClientRect().left-leftMargin)/(canvas.clientWidth-leftMargin-rightMargin);
+  const target=data[0].t+ratio*(data[data.length-1].t-data[0].t);
+  let best=0;
+  for (let i=1;i<data.length;i++) if (Math.abs(data[i].t-target)<Math.abs(data[best].t-target)) best=i;
+  pauseView(best);
+};
+new ResizeObserver(()=>{chartDirty=true;}).observe(canvas);
+$('csv').onclick=()=>{
+  const rows=series().map(f=>[f.t,f.error,f.mask,f.left,f.right,f.base,f.width,f.mode].join(','));
+  rows.unshift('time_ms,error,sensor_mask,left_pwm,right_pwm,base_pwm,sensor_count,mode');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv'}));
+  a.download='lfr-'+(demo?'demo':'robot')+'-'+Date.now()+'.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+
+const readSettings=()=>inputs.map(field=>field.valueAsNumber);
+function fillSettings(values) {
+  inputs.forEach((field,i)=>field.value=values[i]);
+  dirty=false;
+}
+function tuneHint() {
+  $('help').textContent=demo?'Try different gains on the same sensor sequence. Only the simulated motor commands change.':
+    config?'Values come from the controller. Changes apply immediately and reset on power-off.':
+    (samples.length && samples[samples.length-1].mode==='LEGACY'?
+      'Legacy firmware cannot confirm tuning. Check all values before sending.':'Waiting for controller settings.');
+}
+$('reset').onclick=()=>{
+  fillSettings(demo?defaults:(config || [...defaults.slice(0,3),sample?.base ?? defaults[3]]));
+  tuneHint();
+};
+$('tune').oninput=()=>{
+  dirty=true;
+  $('help').textContent=demo?'Apply to recalculate the wheel commands for this demo.':'Check the gains and base PWM before sending. Zero PWM disables drive on the updated firmware.';
+};
+$('tune').onsubmit=event=>{
+  event.preventDefault();
+  if ($('apply').disabled || !$('tune').reportValidity()) return;
+  const values=readSettings();
+  if (demo) {
+    demoSettings=values;
+    samples=simulate(values);
+    render();
+    dirty=false;
+    $('help').textContent='Demo updated. Compare the motor traces at the same time on the timeline.';
+    return;
+  }
+  if (!connected() || performance.now()-lastReceived>1000) return;
+  const [p,i,d,s]=values;
+  try {
+    socket.send('P'+p.toFixed(3)+',I'+i.toFixed(3)+',D'+d.toFixed(3)+',S'+s+'\n');
+    pending=values;
+    sentAt=performance.now();
+    dirty=false;
+    $('help').textContent='Sent. Waiting for matching settings from the controller.';
+    render();
+  } catch { $('help').textContent='Could not send. Check the Wi-Fi link.'; }
+};
+function readback(values) {
+  const first=!config;
+  config=values;
+  if (pending && values.every((v,i)=>v===pending[i])) {
+    pending=null;
+    if (!dirty) $('help').textContent='Controller confirmed these settings.';
+  } else if (first && !dirty && !pending) tuneHint();
+  if (!pending && !dirty &&
+      readSettings().some((v,i)=>v!==values[i])) fillSettings(values);
+  render();
+}
+
+function connected() {
+  return socket && socket.readyState===WebSocket.OPEN;
+}
+function updateStatus() {
+  const status=$('status'), notice=$('notice');
+  status.className='status';
+  notice.hidden=true;
+  if (demo) {
+    status.textContent=paused?'Demo paused':'Demo mode';
+  } else if (!connected() || stale || !lastReceived) {
+    status.textContent=stale?'No signal':socket?'Linking…':'Retrying';
+    status.classList.add('warn');
+    notice.hidden=false;
+    notice.textContent=(stale?'Telemetry stopped. Check the Uno and bridge.':
+      connected()?'Wi-Fi connected. Waiting for valid robot data.':
+      'Connecting to '+address+'. Check LFR_Master_AP. Failed links retry automatically.')+
+      (paused?' The view is paused on a previous sample.':'');
+  } else {
+    status.textContent=paused?'View paused':'Live robot';
+    status.classList.add('live');
+    if (paused) {
+      notice.hidden=false;
+      notice.textContent='Inspecting a past sample. The robot is still running. Select Latest to return to live readings.';
+    }
+  }
+  $('foot').textContent=demo?'Simulated sensor input · 20 samples/s':'Robot telemetry · '+address+' · Up to 600 samples';
+}
+function disconnect() {
+  clearTimeout(reconnect);
+  const old=socket;
+  socket=null;
+  if (old) old.close();
+  pending=config=held=null;
+  dirty=paused=stale=false;
+  lastReceived=cursor=0;
+  samples=[];
+}
+function startDemo() {
+  disconnect();
+  demo=true;
+  $('connectText').innerHTML='Connect<span id="connectExtra"> robot</span>';
+  $('apply').textContent='Apply to demo';
+  fillSettings(demoSettings);
+  tuneHint();
+  samples=simulate(demoSettings);
+  cursor=33;
+  demoStart=performance.now()-cursor*50;
+  paused=reduced;
+  render();
+  updateStatus();
+}
+function openLink() {
+  if (demo) return;
+  let current;
+  try { current=new WebSocket(address); }
+  catch {
+    startDemo();
+    $('notice').hidden=false;
+    $('notice').textContent='Unable to open this address. Open the downloaded HTML locally and verify the bridge address.';
+    return;
+  }
+  socket=current;
+  updateStatus();
+  const timeout=setTimeout(()=>{ if (socket===current && !connected()) current.close(); },5000);
+  current.onopen=()=>{
+    if (socket!==current) return;
+    clearTimeout(timeout);
+    updateStatus();
+  };
+  current.onmessage=event=>{
+    if (socket!==current) return;
+    const f=parseLine(event.data);
+    if (!f) return;
+    if (f.config) {readback(f.config);return;}
+    const now=performance.now();
+    const changed=stale || !lastReceived;
+    if (!samples.length) clockStart=now;
+    f.t=Math.round(now-clockStart);
+    lastReceived=now;
+    stale=false;
+    samples.push(f);
+    if (samples.length>maxFrames) samples.shift();
+    if (changed) {
+      updateStatus();
+      if (f.mode==='LEGACY' && !dirty) {
+        fillSettings([...defaults.slice(0,3),f.base]);
+        tuneHint();
+      }
+    }
+    if (!paused) {
+      cursor=samples.length-1;
+      render();
+    }
+  };
+  current.onerror=()=>current.close();
+  current.onclose=()=>{
+    clearTimeout(timeout);
+    if (socket!==current) return;
+    socket=null;
+    config=pending=null;
+    if (lastReceived) stale=true;
+    lastReceived=0;
+    tuneHint();
+    updateStatus();
+    render();
+    reconnect=setTimeout(openLink,2000);
+  };
+}
+$('connect').onclick=()=>demo?$('setup').showModal():startDemo();
+$('close').onclick=()=>$('setup').close();
+$('link').onsubmit=event=>{
+  event.preventDefault();
+  $('setup').close();
+  disconnect();
+  demo=false;
+  address='ws://'+$('host').value+'/ws';
+  $('connectText').textContent='Disconnect';
+  $('apply').textContent='Send to robot';
+  fillSettings(defaults);
+  tuneHint();
+  render();
+  openLink();
+};
+
+let offsetL=0, offsetR=0, offsetFlow=0;
+function animate(now) {
+  if (demo && !paused) {
+    const next=Math.floor(Math.max(0,now-demoStart)/50)%samples.length;
+    if (next!==cursor) {cursor=next;render();}
+  }
+  if (!demo && lastReceived && now-lastReceived>1000 && !stale) {
+    stale=true;
+    updateStatus();
+    render();
+  }
+  if (pending && now-sentAt>2500) {
+    pending=null;
+    dirty=true;
+    $('help').textContent='No matching readback. Delivery is unconfirmed. Reset to reload the last known values.';
+    render();
+  }
+  if (chartDirty && now-lastDraw>40) {drawChart();lastDraw=now;}
+  const dt=Math.min(50,now-lastPaint);
+  if (dt>=16) {
+    if (sample && !paused && !reduced) {
+      offsetL=(offsetL+sample.left*dt*.00065)%11;
+      offsetR=(offsetR+sample.right*dt*.00065)%11;
+      offsetFlow=(offsetFlow+dt*.07)%37;
+      $('treadL').setAttribute('transform','translate(0 '+offsetL+')');
+      $('treadR').setAttribute('transform','translate(0 '+offsetR+')');
+      $('flow').setAttribute('stroke-dashoffset',-offsetFlow);
+    }
+    lastPaint=now;
+  }
+  requestAnimationFrame(animate);
+}
+setChart(false);
+startDemo();
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>
